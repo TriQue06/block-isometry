@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerçek İzometrik 3D Blok</title>
+    <style>
+        :root {
+            --bg: #0f0f11;
+            --panel: #18181b;
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --text: #e4e4e7;
+            --border: #27272a;
+            --input-bg: #27272a;
+        }
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: flex-start; /* Üstten hizalama */
+            min-height: 100vh;
+            margin: 0;
+            padding: 2rem;
+            box-sizing: border-box;
+        }
+        .app-wrapper {
+            display: flex;
+            gap: 2rem;
+            width: 100%;
+            max-width: 1100px;
+            align-items: stretch;
+        }
+        .panel {
+            background-color: var(--panel);
+            padding: 2rem;
+            border-radius: 16px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+            border: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+        .left-panel {
+            flex: 1.2;
+            overflow-y: auto;
+            max-height: calc(100vh - 4rem);
+        }
+        /* Kaydırma çubuğu stilleri */
+        .left-panel::-webkit-scrollbar {
+            width: 8px;
+        }
+        .left-panel::-webkit-scrollbar-track {
+            background: var(--bg);
+            border-radius: 4px;
+        }
+        .left-panel::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 4px;
+        }
+        .right-panel {
+            flex: 1;
+            position: sticky;
+            top: 2rem;
+            height: fit-content;
+        }
+        h1 {
+            font-size: 1.4rem;
+            margin: 0 0 0.5rem 0;
+            color: #fff;
+            font-weight: 600;
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+        label {
+            font-size: 0.85rem;
+            color: #a1a1aa;
+            font-weight: 500;
+        }
+        input[type="file"], select, input[type="number"] {
+            background-color: var(--bg);
+            color: var(--text);
+            border: 1px solid var(--border);
+            padding: 0.75rem;
+            border-radius: 8px;
+            outline: none;
+            cursor: pointer;
+            font-family: inherit;
+        }
+        input[type="number"] {
+            cursor: text;
+            width: 65px;
+            padding: 0.5rem;
+            text-align: center;
+            font-weight: bold;
+        }
+        input[type="file"]:focus, select:focus, input[type="number"]:focus {
+            border-color: var(--primary);
+        }
+        /* Slider ile numara girişini hizalamak için flex satır */
+        .slider-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .slider-row input[type="range"] {
+            flex: 1;
+        }
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 0.85rem;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-top: auto; /* Sağ panelde butonu en alta iter */
+        }
+        button:hover {
+            background-color: var(--primary-hover);
+            transform: translateY(-1px);
+        }
+        .preview-container {
+            background-color: #000;
+            background-image: linear-gradient(45deg, #111 25%, transparent 25%), 
+                              linear-gradient(-45deg, #111 25%, transparent 25%), 
+                              linear-gradient(45deg, transparent 75%, #111 75%), 
+                              linear-gradient(-45deg, transparent 75%, #111 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+            border-radius: 12px;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 350px; /* Biraz daha büyütüldü */
+            border: 1px solid var(--border);
+            position: relative;
+        }
+        canvas {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+        .upload-section {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            padding: 1rem;
+            background-color: var(--input-bg);
+            border-radius: 8px;
+            border: 1px solid var(--border);
+        }
+        
+        /* Mobil/Küçük Ekran Uyumluluğu */
+        @media (max-width: 850px) {
+            .app-wrapper {
+                flex-direction: column;
+            }
+            .right-panel {
+                position: relative;
+                top: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-wrapper">
+    <!-- SOL PANEL: AYARLAR -->
+    <div class="panel left-panel">
+        <h1>Gerçek İzometrik 3D Logo</h1>
+        
+        <div class="control-group">
+            <label for="textureMode">Yüzey Texture Modu</label>
+            <select id="textureMode">
+                <option value="1" selected>Tek Texture (Tüm Yüzeyler Aynı)</option>
+                <option value="2">Üst ve Yan Yüzeyler (2 Ayrı Texture)</option>
+                <option value="3">Üst, Sol ve Sağ Yüzeyler (3 Ayrı Texture)</option>
+            </select>
+        </div>
+
+        <!-- DİNAMİK YÜKLEME ALANLARI -->
+        <div class="upload-section" id="uploadGroupAll">
+            <div class="control-group">
+                <label for="uploadAll">Tüm Yüzeyler İçin Texture Yükle</label>
+                <input type="file" id="uploadAll" accept="image/png, image/jpeg">
+            </div>
+        </div>
+
+        <div class="upload-section" id="uploadGroupDual" style="display: none;">
+            <div class="control-group">
+                <label for="uploadTopDual">Üst Yüzey Texture</label>
+                <input type="file" id="uploadTopDual" accept="image/png, image/jpeg">
+            </div>
+            <div class="control-group">
+                <label for="uploadSideDual">Yan Yüzeyler (Sol & Sağ) Texture</label>
+                <input type="file" id="uploadSideDual" accept="image/png, image/jpeg">
+            </div>
+        </div>
+
+        <div class="upload-section" id="uploadGroupTriple" style="display: none;">
+            <div class="control-group">
+                <label for="uploadTopTriple">Üst Yüzey Texture</label>
+                <input type="file" id="uploadTopTriple" accept="image/png, image/jpeg">
+            </div>
+            <div class="control-group">
+                <label for="uploadLeftTriple">Sol Yüzey Texture</label>
+                <input type="file" id="uploadLeftTriple" accept="image/png, image/jpeg">
+            </div>
+            <div class="control-group">
+                <label for="uploadRightTriple">Sağ Yüzey Texture</label>
+                <input type="file" id="uploadRightTriple" accept="image/png, image/jpeg">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label for="resolution">Çıktı Çözünürlüğü</label>
+            <select id="resolution">
+                <option value="256">256 x 256</option>
+                <option value="512">512 x 512</option>
+                <option value="1024" selected>1024 x 1024</option>
+                <option value="2048">2048 x 2048</option>
+                <option value="4096">4096 x 4096</option>
+                <option value="8192">8192 x 8192</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label for="leftShadow">Sol Yüzey Gölgelendirme (%)</label>
+            <div class="slider-row">
+                <input type="range" id="leftShadow" min="0" max="100" step="1" value="25">
+                <input type="number" id="leftShadowNum" min="0" max="100" value="25">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label for="rightShadow">Sağ Yüzey Gölgelendirme (%)</label>
+            <div class="slider-row">
+                <input type="range" id="rightShadow" min="0" max="100" step="1" value="50">
+                <input type="number" id="rightShadowNum" min="0" max="100" value="50">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label for="rimColor">Kenar Işıltısı Rengi ve Opaklığı</label>
+            <div style="display: flex; gap: 10px; align-items: center;">
+                <input type="color" id="rimColor" value="#ffffff" style="padding: 0; width: 40px; height: 38px; border-radius: 6px; cursor: pointer; border: 1px solid var(--border);">
+                <input type="range" id="rimOpacity" min="0" max="1" step="0.05" value="0.6" style="flex: 1;">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label for="rimThickness">Işıltı Kalınlığı (%)</label>
+            <div class="slider-row">
+                <input type="range" id="rimThickness" min="0.1" max="10" step="0.1" value="1.5">
+                <input type="number" id="rimThicknessNum" min="0.1" max="10" step="0.1" value="1.5">
+            </div>
+        </div>
+    </div>
+
+    <!-- SAĞ PANEL: ÖNİZLEME VE İNDİRME -->
+    <div class="panel right-panel">
+        <div class="control-group">
+            <label>Canlı Önizleme</label>
+            <div class="preview-container">
+                <canvas id="canvas" width="1024" height="1024"></canvas>
+            </div>
+        </div>
+        <button id="download">Yüksek Çözünürlüklü PNG Olarak İndir</button>
+    </div>
+</div>
+
+<script>
+    // --- UI Elementleri ---
+    const textureModeSelect = document.getElementById('textureMode');
+    
+    const groupAll = document.getElementById('uploadGroupAll');
+    const groupDual = document.getElementById('uploadGroupDual');
+    const groupTriple = document.getElementById('uploadGroupTriple');
+
+    // Dosya Seçiciler
+    const uploadAll = document.getElementById('uploadAll');
+    
+    const uploadTopDual = document.getElementById('uploadTopDual');
+    const uploadSideDual = document.getElementById('uploadSideDual');
+    
+    const uploadTopTriple = document.getElementById('uploadTopTriple');
+    const uploadLeftTriple = document.getElementById('uploadLeftTriple');
+    const uploadRightTriple = document.getElementById('uploadRightTriple');
+
+    // Ayar Elementleri
+    const resolutionSelect = document.getElementById('resolution');
+    const leftShadowInput = document.getElementById('leftShadow');
+    const rightShadowInput = document.getElementById('rightShadow');
+    const rimColorInput = document.getElementById('rimColor');
+    const rimOpacityInput = document.getElementById('rimOpacity');
+    const rimThicknessInput = document.getElementById('rimThickness');
+    const downloadBtn = document.getElementById('download');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    // --- State (Yüklenen Görseller) ---
+    let images = {
+        all: null,
+        topDual: null, sideDual: null,
+        topTriple: null, leftTriple: null, rightTriple: null
+    };
+
+    // --- Mod Değiştirme Mantığı ---
+    textureModeSelect.addEventListener('change', (e) => {
+        const mode = e.target.value;
+        groupAll.style.display = mode === '1' ? 'flex' : 'none';
+        groupDual.style.display = mode === '2' ? 'flex' : 'none';
+        groupTriple.style.display = mode === '3' ? 'flex' : 'none';
+        renderBlock();
+    });
+
+    // --- Slider ve Numara Girişlerini Senkronize Etme Fonksiyonu ---
+    function syncInputs(rangeId, numId) {
+        const range = document.getElementById(rangeId);
+        const num = document.getElementById(numId);
+        
+        range.addEventListener('input', (e) => {
+            num.value = e.target.value;
+            renderBlock();
+        });
+        
+        num.addEventListener('input', (e) => {
+            let val = parseFloat(e.target.value);
+            let min = parseFloat(range.min);
+            let max = parseFloat(range.max);
+            
+            if (isNaN(val)) return; // Boş bırakılırsa bekle
+            if (val < min) val = min;
+            if (val > max) val = max;
+            
+            range.value = val;
+            renderBlock();
+        });
+    }
+
+    syncInputs('leftShadow', 'leftShadowNum');
+    syncInputs('rightShadow', 'rightShadowNum');
+    syncInputs('rimThickness', 'rimThicknessNum');
+
+    // Diğer standart input güncellemeleri
+    resolutionSelect.addEventListener('change', renderBlock);
+    rimColorInput.addEventListener('input', renderBlock);
+    rimOpacityInput.addEventListener('input', renderBlock);
+
+    // --- Görsel Yükleme İşleyicisi ---
+    function handleImageUpload(e, imageKey) {
+        const file = e.target.files[0];
+        if (!file) return;
+        
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            const img = new Image();
+            img.onload = () => {
+                images[imageKey] = img;
+                renderBlock();
+            };
+            img.src = event.target.result;
+        };
+        reader.readAsDataURL(file);
+    }
+
+    // Event Listener'ları Bağla
+    uploadAll.addEventListener('change', (e) => handleImageUpload(e, 'all'));
+    uploadTopDual.addEventListener('change', (e) => handleImageUpload(e, 'topDual'));
+    uploadSideDual.addEventListener('change', (e) => handleImageUpload(e, 'sideDual'));
+    uploadTopTriple.addEventListener('change', (e) => handleImageUpload(e, 'topTriple'));
+    uploadLeftTriple.addEventListener('change', (e) => handleImageUpload(e, 'leftTriple'));
+    uploadRightTriple.addEventListener('change', (e) => handleImageUpload(e, 'rightTriple'));
+
+    // --- Render Motoru ---
+    function renderBlock() {
+        const mode = textureModeSelect.value;
+        
+        // Hangi moddaysak ona göre kullanılacak görselleri belirle
+        let imgTop = null, imgLeft = null, imgRight = null;
+
+        if (mode === '1') {
+            imgTop = images.all;
+            imgLeft = images.all;
+            imgRight = images.all;
+        } else if (mode === '2') {
+            imgTop = images.topDual || images.sideDual; 
+            imgLeft = images.sideDual || images.topDual;
+            imgRight = images.sideDual || images.topDual;
+        } else if (mode === '3') {
+            // Hangisi yüklendiyse onu al, yüklenmeyen varsa yüklü olanlardan birini kopyala (fallback)
+            const fallback = images.topTriple || images.leftTriple || images.rightTriple;
+            imgTop = images.topTriple || fallback;
+            imgLeft = images.leftTriple || fallback;
+            imgRight = images.rightTriple || fallback;
+        }
+
+        // Çizecek en az 1 görsel yoksa dur
+        if (!imgTop && !imgLeft && !imgRight) return;
+
+        const size = parseInt(resolutionSelect.value);
+        canvas.width = size;
+        canvas.height = size;
+
+        // Anti-aliasing kapalı: Pixel art'lar bozulmaz, keskin kalır
+        ctx.imageSmoothingEnabled = false;
+        ctx.clearRect(0, 0, size, size);
+
+        // --- MATEMATİKSEL İZOMETRİK HESAPLAMALAR ---
+        const angle = Math.PI / 6; 
+        const dx = Math.cos(angle); // ~0.866
+        const dy = Math.sin(angle); // 0.5
+        
+        // Her yüzey kendi texture boyutuna göre ölçeklenmeli
+        const S_top = imgTop.width; 
+        const S_left = imgLeft.width;
+        const S_right = imgRight.width; 
+        const L = size * 0.42; // Bloğun görünür kenar uzunluğu (Canvas'ın %84'ünü kaplar)
+        
+        const cx = size / 2;
+        const cy = size / 2;
+
+        // 1. ÜST YÜZEY
+        ctx.save();
+        ctx.setTransform(L * dx / S_top, L * dy / S_top, -L * dx / S_top, L * dy / S_top, cx, cy - L);
+        ctx.drawImage(imgTop, 0, 0, S_top, S_top);
+        
+        // --- RİM LİGHTING (Sadece üst yüzeyin ilgili kenarlarına) ---
+        const rColor = rimColorInput.value;
+        const rOpacity = parseFloat(rimOpacityInput.value);
+        const rThickPercent = parseFloat(document.getElementById('rimThicknessNum').value) / 100;
+        const t = S_top * rThickPercent; // İncelik limiti yok
+        
+        ctx.globalAlpha = rOpacity;
+        ctx.fillStyle = rColor;
+        
+        // Sol-alt iç kenar (İzometrikte sol yüzeyle birleşen yer)
+        ctx.fillRect(0, S_top - t, S_top, t);
+        // Sağ-alt iç kenar (İzometrikte sağ yüzeyle birleşen yer)
+        // Kesişimi çift çizmemek için boyunu t kadar kısa tutuyoruz
+        ctx.fillRect(S_top - t, 0, t, S_top - t);
+        
+        ctx.globalAlpha = 1.0;
+        ctx.restore();
+
+        // 2. SOL YÜZEY (Dinamik gölgelendirme)
+        ctx.save();
+        ctx.setTransform(L * dx / S_left, L * dy / S_left, 0, L / S_left, cx - L * dx, cy - L * dy);
+        ctx.drawImage(imgLeft, 0, 0, S_left, S_left);
+        ctx.fillStyle = `rgba(0, 0, 0, ${document.getElementById('leftShadowNum').value / 100})`; 
+        ctx.fillRect(0, 0, S_left, S_left);
+        ctx.restore();
+
+        // 3. SAĞ YÜZEY (Dinamik gölgelendirme)
+        ctx.save();
+        ctx.setTransform(L * dx / S_right, -L * dy / S_right, 0, L / S_right, cx, cy);
+        ctx.drawImage(imgRight, 0, 0, S_right, S_right);
+        ctx.fillStyle = `rgba(0, 0, 0, ${document.getElementById('rightShadowNum').value / 100})`;
+        ctx.fillRect(0, 0, S_right, S_right);
+        ctx.restore();
+    }
+
+    // --- İndirme Mantığı ---
+    downloadBtn.addEventListener('click', () => {
+        const mode = textureModeSelect.value;
+        let hasImage = false;
+
+        if (mode === '1' && images.all) hasImage = true;
+        if (mode === '2' && (images.topDual || images.sideDual)) hasImage = true;
+        if (mode === '3' && (images.topTriple || images.leftTriple || images.rightTriple)) hasImage = true;
+
+        if (!hasImage) {
+            alert('Lütfen indirmeden önce seçili moda uygun en az bir texture yükleyin.');
+            return;
+        }
+
+        const link = document.createElement('a');
+        link.download = `Isometric_Block_${resolutionSelect.value}x${resolutionSelect.value}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+    });
+</script>
+
+</body>
+</html>
